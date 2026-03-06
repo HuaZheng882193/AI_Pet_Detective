@@ -14,12 +14,12 @@ const DEMO_IMAGES = [
 ];
 
 const TRAINING_IMAGES = [
-  'https://images.unsplash.com/photo-1537151608804-ea6f11840eb3?auto=format&fit=crop&w=200&q=80',
+  'https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=200&q=80',
   'https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=200&q=80',
   'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=200&q=80',
   'https://images.unsplash.com/photo-1513360371669-4adf3dd7dff8?auto=format&fit=crop&w=200&q=80',
   'https://images.unsplash.com/photo-1507146426996-ef05306b995a?auto=format&fit=crop&w=200&q=80',
-  'https://images.unsplash.com/photo-1529778459826-3b3208000806?auto=format&fit=crop&w=200&q=80',
+  'https://images.unsplash.com/photo-1574158622682-e40e69881006?auto=format&fit=crop&w=200&q=80',
   'https://images.unsplash.com/photo-1534361960057-19889db9621e?auto=format&fit=crop&w=200&q=80',
   'https://images.unsplash.com/photo-1495360010541-f48722b34f7d?auto=format&fit=crop&w=200&q=80',
 ];
