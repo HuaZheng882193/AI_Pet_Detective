@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Bot, Database, CheckCircle, ArrowRight, Play, RefreshCw, Image as ImageIcon, Sparkles, Upload, RotateCcw, Settings, Zap } from 'lucide-react';
-import { GoogleGenAI } from '@google/genai';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const SILICONFLOW_API_KEY = process.env.SILICONFLOW_API_KEY;
+const SILICONFLOW_API_URL = 'https://api.siliconflow.cn/v1/chat/completions';
+const VLM_MODEL = 'Qwen/Qwen3-VL-32B-Instruct';
 
 const DEMO_IMAGES = [
   { id: 'black-dog', label: '黑狗', url: 'https://images.unsplash.com/photo-1583337130417-3346a1be7dee?auto=format&fit=crop&w=400&q=80' },
@@ -59,7 +60,7 @@ export default function App() {
   const [rookieResult, setRookieResult] = useState<string | null>(null);
   const [proResult, setProResult] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  
+
   const [clickedImages, setClickedImages] = useState<number[]>([]);
   const [trainingProgress, setTrainingProgress] = useState(0);
 
@@ -88,26 +89,46 @@ export default function App() {
     try {
       const base64 = await getBase64FromUrl(targetImage);
       const prompt = mode === 'rookie' ? ROOKIE_PROMPT : PRO_PROMPT;
-      
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: {
-          parts: [
+
+      const response = await fetch(SILICONFLOW_API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${SILICONFLOW_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: VLM_MODEL,
+          messages: [
             {
-              inlineData: {
-                data: base64.split(',')[1],
-                mimeType: 'image/jpeg'
-              }
+              role: 'user',
+              content: [
+                {
+                  type: 'image_url',
+                  image_url: { url: base64 },
+                },
+                {
+                  type: 'text',
+                  text: prompt,
+                },
+              ],
             },
-            { text: prompt }
-          ]
-        }
+          ],
+          max_tokens: 200,
+          temperature: 0.7,
+        }),
       });
-      
+
+      if (!response.ok) {
+        throw new Error(`API 请求失败: ${response.status} ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      const text = data.choices?.[0]?.message?.content || '';
+
       if (mode === 'rookie') {
-        setRookieResult(response.text || 'RookieBot 晕倒了...');
+        setRookieResult(text || 'RookieBot 晕倒了...');
       } else {
-        setProResult(response.text || 'ProBot 晕倒了...');
+        setProResult(text || 'ProBot 晕倒了...');
       }
     } catch (error) {
       console.error(error);
@@ -151,13 +172,12 @@ export default function App() {
           </div>
           <div className="flex gap-2">
             {['intro', 'rookie-test', 'training', 'pro-test'].map((step, i) => (
-              <div 
-                key={step} 
-                className={`w-3 h-3 rounded-full transition-colors ${
-                  ['intro', 'rookie-test', 'training', 'pro-test'].indexOf(currentStep) >= i 
-                    ? 'bg-orange-500' 
-                    : 'bg-orange-200'
-                }`}
+              <div
+                key={step}
+                className={`w-3 h-3 rounded-full transition-colors ${['intro', 'rookie-test', 'training', 'pro-test'].indexOf(currentStep) >= i
+                  ? 'bg-orange-500'
+                  : 'bg-orange-200'
+                  }`}
               />
             ))}
           </div>
@@ -166,15 +186,15 @@ export default function App() {
 
       <main className="max-w-6xl mx-auto px-6 pt-12">
         <AnimatePresence mode="wait">
-          
+
           {currentStep === 'intro' && (
-            <motion.div 
+            <motion.div
               key="intro"
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
               className="flex flex-col items-center justify-center text-center space-y-8 py-20"
             >
-              <motion.div 
-                animate={{ y: [0, -20, 0] }} 
+              <motion.div
+                animate={{ y: [0, -20, 0] }}
                 transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
                 className="text-9xl drop-shadow-xl"
               >
@@ -186,7 +206,7 @@ export default function App() {
               <p className="text-xl md:text-2xl text-orange-800 max-w-2xl font-medium leading-relaxed">
                 欢迎来到人工智能实验室！今天我们将通过识别猫咪和狗狗，来探索<span className="bg-orange-200 px-2 py-1 rounded-md text-orange-900 font-bold mx-1">数据</span>在 AI 中的神奇魔力！
               </p>
-              <button 
+              <button
                 onClick={() => setCurrentStep('rookie-test')}
                 className="mt-8 bg-orange-500 hover:bg-orange-600 text-white text-2xl font-bold py-5 px-12 rounded-full shadow-xl hover:shadow-2xl hover:-translate-y-1 transition-all flex items-center gap-3"
               >
@@ -196,7 +216,7 @@ export default function App() {
           )}
 
           {currentStep === 'rookie-test' && (
-            <motion.div 
+            <motion.div
               key="rookie-test"
               initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }}
               className="max-w-5xl mx-auto"
@@ -209,15 +229,15 @@ export default function App() {
                   这是刚诞生的 RookieBot，它的“大脑”里数据很少。选一张照片考考它吧！
                 </p>
               </div>
-              
+
               <div className="grid lg:grid-cols-2 gap-8">
                 <div className="bg-white p-8 rounded-[2rem] shadow-xl shadow-orange-100 border-4 border-orange-50">
                   <div className="flex justify-between items-center mb-6">
                     <h3 className="text-2xl font-bold text-slate-700 flex items-center gap-2">
-                      <span className="bg-orange-100 text-orange-600 w-8 h-8 rounded-full flex items-center justify-center text-lg">1</span> 
+                      <span className="bg-orange-100 text-orange-600 w-8 h-8 rounded-full flex items-center justify-center text-lg">1</span>
                       选择一张测试照片
                     </h3>
-                    <button 
+                    <button
                       onClick={() => handleAnalyze('rookie', DEMO_IMAGES[0].url)}
                       className="text-sm bg-orange-100 hover:bg-orange-200 text-orange-700 font-bold py-1.5 px-3 rounded-lg flex items-center gap-1 transition-colors"
                     >
@@ -226,7 +246,7 @@ export default function App() {
                   </div>
                   <div className="grid grid-cols-2 gap-4 mb-6">
                     {DEMO_IMAGES.map(img => (
-                      <button 
+                      <button
                         key={img.id}
                         onClick={() => { setSelectedImage(img.url); setRookieResult(null); }}
                         className={`relative rounded-2xl overflow-hidden border-4 transition-all ${selectedImage === img.url ? 'border-orange-500 scale-[1.02] shadow-lg' : 'border-transparent hover:border-orange-200'}`}
@@ -248,10 +268,10 @@ export default function App() {
 
                 <div className="bg-white p-8 rounded-[2rem] shadow-xl shadow-orange-100 border-4 border-orange-50 flex flex-col">
                   <h3 className="text-2xl font-bold mb-6 text-slate-700 flex items-center gap-2">
-                    <span className="bg-orange-100 text-orange-600 w-8 h-8 rounded-full flex items-center justify-center text-lg">2</span> 
+                    <span className="bg-orange-100 text-orange-600 w-8 h-8 rounded-full flex items-center justify-center text-lg">2</span>
                     RookieBot 的回答
                   </h3>
-                  
+
                   {!selectedImage ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-slate-400 space-y-4 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
                       <ImageIcon className="w-16 h-16 opacity-20" />
@@ -262,18 +282,18 @@ export default function App() {
                       <div className="flex justify-center mb-8">
                         <img src={selectedImage} alt="Selected" className="h-56 w-full max-w-sm rounded-2xl object-cover shadow-md" crossOrigin="anonymous" />
                       </div>
-                      
+
                       {!rookieResult ? (
-                         <button 
-                           onClick={() => handleAnalyze('rookie')}
-                           disabled={isAnalyzing}
-                           className="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold text-xl py-5 rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:hover:translate-y-0"
-                         >
-                           {isAnalyzing ? <RefreshCw className="animate-spin w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
-                           {isAnalyzing ? '正在绞尽脑汁思考...' : '让 RookieBot 识别'}
-                         </button>
+                        <button
+                          onClick={() => handleAnalyze('rookie')}
+                          disabled={isAnalyzing}
+                          className="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold text-xl py-5 rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:hover:translate-y-0"
+                        >
+                          {isAnalyzing ? <RefreshCw className="animate-spin w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
+                          {isAnalyzing ? '正在绞尽脑汁思考...' : '让 RookieBot 识别'}
+                        </button>
                       ) : (
-                        <motion.div 
+                        <motion.div
                           initial={{ opacity: 0, y: 20, scale: 0.95 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           className="bg-orange-50 p-6 rounded-2xl border-2 border-orange-200 relative shadow-inner"
@@ -292,11 +312,11 @@ export default function App() {
               </div>
 
               {rookieResult && (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
                   className="mt-12 text-center"
                 >
-                  <button 
+                  <button
                     onClick={() => setCurrentStep('training')}
                     className="bg-orange-500 hover:bg-orange-600 text-white text-2xl font-bold py-5 px-10 rounded-full shadow-xl hover:shadow-2xl transition-all flex items-center gap-3 mx-auto animate-bounce"
                   >
@@ -308,7 +328,7 @@ export default function App() {
           )}
 
           {currentStep === 'training' && (
-            <motion.div 
+            <motion.div
               key="training"
               initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.1 }}
               className="max-w-4xl mx-auto text-center"
@@ -325,7 +345,7 @@ export default function App() {
                   <div className="flex items-center gap-4">
                     <span className="text-2xl font-bold text-slate-700">训练进度</span>
                     {trainingProgress < 100 && (
-                      <button 
+                      <button
                         onClick={handleAutoTrain}
                         className="text-sm bg-teal-100 hover:bg-teal-200 text-teal-700 font-bold py-1.5 px-3 rounded-lg flex items-center gap-1 transition-colors"
                       >
@@ -336,7 +356,7 @@ export default function App() {
                   <span className="text-3xl font-black text-teal-600">{trainingProgress}%</span>
                 </div>
                 <div className="w-full bg-slate-100 h-8 rounded-full overflow-hidden shadow-inner mb-10">
-                  <motion.div 
+                  <motion.div
                     className="bg-teal-500 h-full"
                     initial={{ width: 0 }}
                     animate={{ width: `${trainingProgress}%` }}
@@ -358,7 +378,7 @@ export default function App() {
                       >
                         <img src={url} alt="Training data" className="w-full h-full object-cover" crossOrigin="anonymous" />
                         {isClicked && (
-                          <motion.div 
+                          <motion.div
                             initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
                             className="absolute inset-0 flex items-center justify-center bg-teal-500/30 backdrop-blur-sm"
                           >
@@ -373,7 +393,7 @@ export default function App() {
 
               {trainingProgress === 100 && (
                 <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-                  <button 
+                  <button
                     onClick={() => setCurrentStep('pro-test')}
                     className="bg-teal-500 hover:bg-teal-600 text-white text-2xl font-bold py-5 px-12 rounded-full shadow-xl hover:shadow-2xl hover:-translate-y-1 transition-all flex items-center gap-3 mx-auto"
                   >
@@ -385,7 +405,7 @@ export default function App() {
           )}
 
           {currentStep === 'pro-test' && (
-            <motion.div 
+            <motion.div
               key="pro-test"
               initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }}
               className="max-w-5xl mx-auto"
@@ -398,15 +418,15 @@ export default function App() {
                   吸收了丰富的数据后，ProBot 变聪明了吗？用刚才的照片再试一次！
                 </p>
               </div>
-              
+
               <div className="grid lg:grid-cols-2 gap-8">
                 <div className="bg-white p-8 rounded-[2rem] shadow-xl shadow-indigo-100 border-4 border-indigo-50">
                   <div className="flex justify-between items-center mb-6">
                     <h3 className="text-2xl font-bold text-slate-700 flex items-center gap-2">
-                      <span className="bg-indigo-100 text-indigo-600 w-8 h-8 rounded-full flex items-center justify-center text-lg">1</span> 
+                      <span className="bg-indigo-100 text-indigo-600 w-8 h-8 rounded-full flex items-center justify-center text-lg">1</span>
                       选择一张测试照片
                     </h3>
-                    <button 
+                    <button
                       onClick={() => handleAnalyze('pro', DEMO_IMAGES[0].url)}
                       className="text-sm bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold py-1.5 px-3 rounded-lg flex items-center gap-1 transition-colors"
                     >
@@ -415,7 +435,7 @@ export default function App() {
                   </div>
                   <div className="grid grid-cols-2 gap-4 mb-6">
                     {DEMO_IMAGES.map(img => (
-                      <button 
+                      <button
                         key={img.id}
                         onClick={() => { setSelectedImage(img.url); setProResult(null); }}
                         className={`relative rounded-2xl overflow-hidden border-4 transition-all ${selectedImage === img.url ? 'border-indigo-500 scale-[1.02] shadow-lg' : 'border-transparent hover:border-indigo-200'}`}
@@ -437,10 +457,10 @@ export default function App() {
 
                 <div className="bg-white p-8 rounded-[2rem] shadow-xl shadow-indigo-100 border-4 border-indigo-50 flex flex-col">
                   <h3 className="text-2xl font-bold mb-6 text-slate-700 flex items-center gap-2">
-                    <span className="bg-indigo-100 text-indigo-600 w-8 h-8 rounded-full flex items-center justify-center text-lg">2</span> 
+                    <span className="bg-indigo-100 text-indigo-600 w-8 h-8 rounded-full flex items-center justify-center text-lg">2</span>
                     ProBot 的回答
                   </h3>
-                  
+
                   {!selectedImage ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-slate-400 space-y-4 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
                       <ImageIcon className="w-16 h-16 opacity-20" />
@@ -451,18 +471,18 @@ export default function App() {
                       <div className="flex justify-center mb-8">
                         <img src={selectedImage} alt="Selected" className="h-56 w-full max-w-sm rounded-2xl object-cover shadow-md" crossOrigin="anonymous" />
                       </div>
-                      
+
                       {!proResult ? (
-                         <button 
-                           onClick={() => handleAnalyze('pro')}
-                           disabled={isAnalyzing}
-                           className="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-xl py-5 rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:hover:translate-y-0"
-                         >
-                           {isAnalyzing ? <RefreshCw className="animate-spin w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
-                           {isAnalyzing ? '正在进行高级分析...' : '让 ProBot 识别'}
-                         </button>
+                        <button
+                          onClick={() => handleAnalyze('pro')}
+                          disabled={isAnalyzing}
+                          className="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-xl py-5 rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:hover:translate-y-0"
+                        >
+                          {isAnalyzing ? <RefreshCw className="animate-spin w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
+                          {isAnalyzing ? '正在进行高级分析...' : '让 ProBot 识别'}
+                        </button>
                       ) : (
-                        <motion.div 
+                        <motion.div
                           initial={{ opacity: 0, y: 20, scale: 0.95 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           className="bg-indigo-50 p-6 rounded-2xl border-2 border-indigo-200 relative shadow-inner"
@@ -481,11 +501,11 @@ export default function App() {
               </div>
 
               {proResult && (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
                   className="mt-12 text-center"
                 >
-                  <button 
+                  <button
                     onClick={resetApp}
                     className="bg-slate-800 hover:bg-slate-900 text-white text-xl font-bold py-4 px-8 rounded-full shadow-lg hover:shadow-xl transition-all flex items-center gap-3 mx-auto"
                   >
